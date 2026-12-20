@@ -1,0 +1,1 @@
+2026-12-06  baseline  loop 30.0 fps  proc ~0.0003 ms (0%)  pipeline rong

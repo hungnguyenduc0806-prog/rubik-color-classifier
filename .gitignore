@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+
+data/faces/
+data/cells/
+demo/
+
+.ipynb_checkpoints/
+
+# Anh co mat nguoi chup (den vang 12-06) - giu tren may, khong dua len repo.
+# So do tu cac anh nay da ghi trong NOTES.md.
+data/snapshot_b160.png
+data/snapshot_b192.png
+data/snapshot_b224.png
+data/snapshot_b255.png
+
+# Thong tin mat - phong khi sau nay co
+.env
+*.key
