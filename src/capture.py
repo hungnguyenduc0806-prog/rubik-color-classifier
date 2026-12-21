@@ -11,7 +11,7 @@ TARGET_FPS = config.TARGET_FPS
 def open_camera():
     cap = cv2.VideoCapture(config.CAM_INDEX, config.BACKEND)
     if not cap.isOpened():
-        raise RuntimeError(f"Khong mo duoc camera index {config.CAM_INDEX}")
+        raise RuntimeError(f"Could not open camera index {config.CAM_INDEX}")
 
     settings = [
         ("AUTO_EXPOSURE",  cv2.CAP_PROP_AUTO_EXPOSURE,  config.AUTO_EXPOSURE_MANUAL),
@@ -41,8 +41,8 @@ def main():
     if not cap.isOpened():
         raise RuntimeError("Could not open camera.")
 
-    dts_proc = deque(maxlen=SMOOTH_N) #process time
-    dts_loop = deque(maxlen=SMOOTH_N) #time between loops
+    dts_proc = deque(maxlen=SMOOTH_N)  # processing time
+    dts_loop = deque(maxlen=SMOOTH_N)  # time between loops
     t_prev = None
 
     try:
