@@ -1,1 +1,1 @@
-"""Do do chinh xac phan loai mau tren data/cells. Ghi ket qua vao eval/results/."""
+"""Measure color classification accuracy on data/cells. Writes results to eval/results/."""

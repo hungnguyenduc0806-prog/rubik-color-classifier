@@ -1,1 +1,1 @@
-"""Do ti le tim dung 9 o tren data/faces. Ghi ket qua vao eval/results/."""
+"""Measure the rate of correctly finding the 9 cells on data/faces. Writes results to eval/results/."""

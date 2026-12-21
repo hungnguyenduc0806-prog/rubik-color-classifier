@@ -1,1 +1,1 @@
-"""Vao: 6 mat da xac dinh. Ra: chuoi loi giai tu kociemba."""
+"""In: 6 identified faces. Out: solution string from kociemba."""
