@@ -1,1 +1,1 @@
-"""Cat anh mat khoi thanh 9 anh o rieng."""
+"""Cut a cube-face image into 9 separate cell images."""
