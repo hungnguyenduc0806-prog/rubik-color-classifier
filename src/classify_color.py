@@ -1,1 +1,1 @@
-"""Vao: anh mot o. Ra: mot nhan mau trong W Y R O G B."""
+"""In: image of one cell. Out: one color label from W Y R O G B."""
