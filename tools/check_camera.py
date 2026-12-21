@@ -1,7 +1,7 @@
-"""Kiem tra camera co khoa duoc phoi sang va can bang trang khong.
+"""Check whether the camera can lock exposure and white balance.
 
-Chay tat ca backend:   python tools/check_camera.py
-Chay rieng mot cai:    python tools/check_camera.py DSHOW
+Run all backends:   python tools/check_camera.py
+Run just one:       python tools/check_camera.py DSHOW
 """
 
 import sys
@@ -13,8 +13,8 @@ CAM_INDEX = 0
 WARMUP = 8
 SAMPLE = 15
 
-TARGET_BRIGHTNESS = 110.0   # muc sang "vua" de do mau
-MIN_USABLE = 25.0           # duoi muc nay thi phep do mau vo nghia
+TARGET_BRIGHTNESS = 110.0   # a "just right" brightness for measuring color
+MIN_USABLE = 25.0           # below this, color measurement is meaningless
 
 BACKENDS = [
     ("DSHOW", cv2.CAP_DSHOW),
@@ -29,7 +29,8 @@ BRIGHTNESS_SCAN = [64, 128, 192, 255]
 
 
 def center_roi(frame, fraction=0.34):
-    """Vung giua khung hinh. Vat sang se duoc dat o GOC, ngoai vung nay."""
+    """Center region of the frame. The bright object goes in a CORNER,
+    outside this region."""
     h, w = frame.shape[:2]
     rh, rw = int(h * fraction), int(w * fraction)
     r0, c0 = (h - rh) // 2, (w - rw) // 2
@@ -37,7 +38,7 @@ def center_roi(frame, fraction=0.34):
 
 
 def sample_roi(cap, warmup=WARMUP, sample=SAMPLE):
-    """Tra ve (mean_B, mean_G, mean_R) cua vung giua, hoac None neu loi."""
+    """Return (mean_B, mean_G, mean_R) of the center region, or None on failure."""
     for _ in range(warmup):
         cap.read()
 
@@ -57,63 +58,63 @@ def brightness(bgr):
 
 def check_backend(name, flag):
     print(f"\n{'=' * 52}\nBACKEND: {name}\n{'=' * 52}", flush=True)
-    print("  dang mo camera... (Ctrl+C neu qua 30 giay)", flush=True)
+    print("  opening camera... (Ctrl+C if it takes over 30 seconds)", flush=True)
 
     cap = cv2.VideoCapture(CAM_INDEX, flag)
     if not cap.isOpened():
-        print("  khong mo duoc camera voi backend nay")
+        print("  could not open the camera with this backend")
         return
-    print("  mo xong", flush=True)
+    print("  opened", flush=True)
 
     try:
         ret, frame = cap.read()
         if not ret:
-            print("  mo duoc nhung khong doc duoc khung hinh")
+            print("  opened, but could not read a frame")
             return
-        print(f"  do phan giai: {frame.shape[1]}x{frame.shape[0]}")
+        print(f"  resolution: {frame.shape[1]}x{frame.shape[0]}")
 
-        # --- 0. moc so sanh: de nguyen tu dong ---
+        # --- 0. baseline: leave everything on auto ---
         auto_bgr = sample_roi(cap, warmup=15, sample=10)
         auto_b = brightness(auto_bgr) if auto_bgr is not None else -1.0
-        print(f"\n  [0] Do sang khi VAN CON tu dong: {auto_b:.1f}  (moc so sanh)", flush=True)
+        print(f"\n  [0] Brightness while STILL on auto: {auto_b:.1f}  (baseline)", flush=True)
 
-        # --- 1. tat tu dong phoi sang ---
-        print("\n  [1] Tat tu dong phoi sang", flush=True)
+        # --- 1. turn off auto exposure ---
+        print("\n  [1] Turn off auto exposure", flush=True)
         for val in AUTO_EXPOSURE_OFF:
             accepted = cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, val)
             readback = cap.get(cv2.CAP_PROP_AUTO_EXPOSURE)
-            print(f"      set({val:>5}) -> tra ve {accepted},  doc lai {readback}")
+            print(f"      set({val:>5}) -> returned {accepted},  reads back {readback}")
             if accepted:
                 break
 
-        # --- 2. quet dai phoi sang, tim muc dung duoc ---
-        print("\n  [2] Quet dai phoi sang", flush=True)
+        # --- 2. sweep the exposure range, find a usable level ---
+        print("\n  [2] Sweep exposure range", flush=True)
         scan = []
         for exp in EXPOSURE_SCAN:
             cap.set(cv2.CAP_PROP_EXPOSURE, exp)
             bgr = sample_roi(cap, warmup=5, sample=6)
             if bgr is None:
-                print("      mat ket noi camera")
+                print("      lost connection to the camera")
                 return
             b = brightness(bgr)
             scan.append((exp, b))
-            print(f"      exposure {exp:>3} -> do sang {b:6.1f}")
+            print(f"      exposure {exp:>3} -> brightness {b:6.1f}")
 
         spread = max(b for _, b in scan) - min(b for _, b in scan)
-        print(f"      bien do: {spread:.1f}")
+        print(f"      spread: {spread:.1f}")
         if spread <= 5.0:
-            print("      => KHONG dieu khien duoc phoi sang")
+            print("      => exposure CANNOT be controlled")
             return
-        print("      => DIEU KHIEN DUOC phoi sang")
+        print("      => exposure CAN be controlled")
 
-        # chon muc sang gan TARGET nhat -> moi do mau duoc
+        # pick the brightness closest to TARGET -> only then can color be measured
         best_exp, best_b = min(scan, key=lambda t: abs(t[1] - TARGET_BRIGHTNESS))
         cap.set(cv2.CAP_PROP_EXPOSURE, best_exp)
-        print(f"      chon exposure {best_exp} (do sang {best_b:.1f}) cho cac buoc sau")
+        print(f"      chose exposure {best_exp} (brightness {best_b:.1f}) for the next steps")
 
         if best_b < MIN_USABLE:
-            print(f"\n  [2b] Van toi (<{MIN_USABLE}) -> thu nang gain", flush=True)
-            print(f"      gain hien tai: {cap.get(cv2.CAP_PROP_GAIN)}")
+            print(f"\n  [2b] Still dark (<{MIN_USABLE}) -> trying to raise gain", flush=True)
+            print(f"      current gain: {cap.get(cv2.CAP_PROP_GAIN)}")
             gain_scan = []
             for g in GAIN_SCAN:
                 ok = cap.set(cv2.CAP_PROP_GAIN, g)
@@ -122,16 +123,16 @@ def check_backend(name, flag):
                     break
                 b = brightness(bgr)
                 gain_scan.append((g, b))
-                print(f"      gain {g:>4} (set {ok}) -> do sang {b:6.1f}")
+                print(f"      gain {g:>4} (set {ok}) -> brightness {b:6.1f}")
 
             if gain_scan:
                 best_g, best_b = max(gain_scan, key=lambda t: t[1])
                 cap.set(cv2.CAP_PROP_GAIN, best_g)
-                print(f"      tot nhat: gain {best_g} -> {best_b:.1f}")
+                print(f"      best: gain {best_g} -> {best_b:.1f}")
 
         if best_b < MIN_USABLE:
-            print(f"\n  [2c] Van toi -> thu CAP_PROP_BRIGHTNESS", flush=True)
-            print(f"      brightness hien tai: {cap.get(cv2.CAP_PROP_BRIGHTNESS)}")
+            print(f"\n  [2c] Still dark -> trying CAP_PROP_BRIGHTNESS", flush=True)
+            print(f"      current brightness: {cap.get(cv2.CAP_PROP_BRIGHTNESS)}")
             br_scan = []
             for v in BRIGHTNESS_SCAN:
                 ok = cap.set(cv2.CAP_PROP_BRIGHTNESS, v)
@@ -140,70 +141,70 @@ def check_backend(name, flag):
                     break
                 b = brightness(bgr)
                 br_scan.append((v, b))
-                print(f"      brightness {v:>4} (set {ok}) -> do sang {b:6.1f}")
+                print(f"      brightness {v:>4} (set {ok}) -> brightness {b:6.1f}")
             if br_scan:
                 best_v, best_b = max(br_scan, key=lambda t: t[1])
                 cap.set(cv2.CAP_PROP_BRIGHTNESS, best_v)
-                print(f"      tot nhat: brightness {best_v} -> {best_b:.1f}")
+                print(f"      best: brightness {best_v} -> {best_b:.1f}")
 
         if best_b < MIN_USABLE:
-            print(f"\n  Khung hinh van qua toi (<{MIN_USABLE}) sau khi thu exposure, gain, brightness.")
-            print(f"  So sanh: che do tu dong cho {auto_b:.1f}")
+            print(f"\n  Frame still too dark (<{MIN_USABLE}) after trying exposure, gain, brightness.")
+            print(f"  For comparison: auto mode gives {auto_b:.1f}")
             if auto_b >= MIN_USABLE:
-                print("  => Tu dong SANG duoc, thu cong thi KHONG.")
-                print("     Driver chi cho khoa mot phan. Xem ghi chu cuoi phan chay.")
+                print("  => Auto mode CAN get bright, manual mode CANNOT.")
+                print("     The driver only allows partial locking. See the note at the end of the run.")
             else:
-                print("  => Ca che do tu dong cung toi. Phong thieu sang hoac camera bi che.")
+                print("  => Auto mode is dark too. The room lacks light or the camera is covered.")
             return
 
-        # --- 3. tat tu dong can bang trang ---
-        print("\n  [3] Tat tu dong can bang trang", flush=True)
+        # --- 3. turn off auto white balance ---
+        print("\n  [3] Turn off auto white balance", flush=True)
         wb_accepted = cap.set(cv2.CAP_PROP_AUTO_WB, 0)
-        print(f"      AUTO_WB  set -> {wb_accepted},  doc lai {cap.get(cv2.CAP_PROP_AUTO_WB)}")
+        print(f"      AUTO_WB  set -> {wb_accepted},  reads back {cap.get(cv2.CAP_PROP_AUTO_WB)}")
         t_accepted = cap.set(cv2.CAP_PROP_WB_TEMPERATURE, 4500)
-        print(f"      WB_TEMP  set -> {t_accepted},  doc lai {cap.get(cv2.CAP_PROP_WB_TEMPERATURE)}")
+        print(f"      WB_TEMP  set -> {t_accepted},  reads back {cap.get(cv2.CAP_PROP_WB_TEMPERATURE)}")
 
         if not wb_accepted:
-            print("      => backend nay KHONG tat duoc can bang trang")
+            print("      => this backend CANNOT turn off white balance")
 
-        # --- 4. do troi sang va troi mau, chi tren vung GIUA khung hinh ---
-        print("\n  [4] Do troi sang/troi mau (chi do VUNG GIUA khung hinh)", flush=True)
-        print("      Chia camera vao mot canh co dinh. Giu camera va canh dung yen.")
-        input("      Nhan Enter de do lan 1...")
+        # --- 4. measure brightness and color drift, on the CENTER region only ---
+        print("\n  [4] Measure brightness/color drift (CENTER region of the frame only)", flush=True)
+        print("      Point the camera at a fixed scene. Keep camera and scene still.")
+        input("      Press Enter for measurement 1...")
         base = sample_roi(cap)
-        print(f"      lan 1:  B={base[0]:6.1f}  G={base[1]:6.1f}  R={base[2]:6.1f}"
-              f"   (sang {brightness(base):.1f})")
+        print(f"      run 1:  B={base[0]:6.1f}  G={base[1]:6.1f}  R={base[2]:6.1f}"
+              f"   (brightness {brightness(base):.1f})")
 
         if min(base) < 10.0:
-            print("\n      Mot kenh mau gan bang 0 -> phep do ty le khong tin duoc.")
-            print("      Bat them den roi chay lai buoc nay.")
+            print("\n      One color channel is near 0 -> the ratio measurement is unreliable.")
+            print("      Turn on more light and rerun this step.")
             return
 
-        print("\n      Gio dua vat sang (to giay trang, den dien thoai) vao MOT GOC,")
-        print("      KHONG che vung giua khung hinh.")
-        input("      Nhan Enter de do lan 2...")
+        print("\n      Now bring a bright object (white paper, phone flashlight) into ONE CORNER,")
+        print("      WITHOUT covering the center of the frame.")
+        input("      Press Enter for measurement 2...")
         after = sample_roi(cap)
-        print(f"      lan 2:  B={after[0]:6.1f}  G={after[1]:6.1f}  R={after[2]:6.1f}"
-              f"   (sang {brightness(after):.1f})")
+        print(f"      run 2:  B={after[0]:6.1f}  G={after[1]:6.1f}  R={after[2]:6.1f}"
+              f"   (brightness {brightness(after):.1f})")
 
-        # 4a. phoi sang con tu dong khong: vung giua khong doi canh -> do sang phai giu nguyen
+        # 4a. is exposure still automatic? the center scene did not change -> brightness must stay the same
         d_bright = abs(brightness(after) - brightness(base))
         pct = 100.0 * d_bright / max(brightness(base), 1e-6)
-        print(f"\n      do sang vung giua doi {d_bright:.1f} ({pct:.1f}%)")
+        print(f"\n      center brightness changed by {d_bright:.1f} ({pct:.1f}%)")
         if pct > 8.0:
-            print("      => PHOI SANG VAN TU DONG CHAY")
+            print("      => EXPOSURE IS STILL AUTOMATIC")
         else:
-            print("      => phoi sang da khoa")
+            print("      => exposure is locked")
 
-        # 4b. can bang trang con tu dong khong: so TY LE giua cac kenh
+        # 4b. is white balance still automatic? compare the RATIO between channels
         rb_before = base[2] / base[0]
         rb_after = after[2] / after[0]
         rel = abs(rb_after - rb_before) / rb_before
-        print(f"      ty le R/B: {rb_before:.3f} -> {rb_after:.3f}  (lech {100 * rel:.1f}%)")
+        print(f"      R/B ratio: {rb_before:.3f} -> {rb_after:.3f}  (off by {100 * rel:.1f}%)")
         if rel > 0.05:
-            print("      => CAN BANG TRANG VAN TU DONG CHAY")
+            print("      => WHITE BALANCE IS STILL AUTOMATIC")
         else:
-            print("      => can bang trang da khoa")
+            print("      => white balance is locked")
 
     finally:
         cap.release()
@@ -217,6 +218,6 @@ if __name__ == "__main__":
         try:
             check_backend(name, flag)
         except KeyboardInterrupt:
-            print("\n  -> bo qua backend nay", flush=True)
+            print("\n  -> skipping this backend", flush=True)
         except Exception as e:
-            print(f"  loi: {type(e).__name__}: {e}", flush=True)
+            print(f"  error: {type(e).__name__}: {e}", flush=True)
