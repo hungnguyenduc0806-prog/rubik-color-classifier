@@ -1,67 +1,67 @@
-"""Moi nguong, hang so, duong dan tap trung o day.
+"""All thresholds, constants and paths live here.
 
-Moi gia tri deu ghi NGUON GOC: do duoc hay phong doan.
-Khong xoa cac dong chu thich do - chung la thu phan biet
-mot con so co bang chung voi mot con so nghe co ve hop ly.
+Every value records its ORIGIN: measured or guessed.
+Do not delete these comments - they are what tells a number backed by
+evidence apart from a number that merely sounds reasonable.
 """
 
 import cv2
 
 CAM_INDEX = 0
 
-# DO DUOC 2026-12-06 (tools/check_camera.py):
-#   DSHOW : AUTO_WB set -> True,  doc lai 0.0   <- tat duoc
-#   MSMF  : AUTO_WB set -> False, doc lai -1.0  <- KHONG tat duoc
-#   ANY   : AUTO_WB set -> False, doc lai -1.0  <- KHONG tat duoc
+# MEASURED 2026-12-06 (tools/check_camera.py):
+#   DSHOW : AUTO_WB set -> True,  reads back 0.0   <- can be turned off
+#   MSMF  : AUTO_WB set -> False, reads back -1.0  <- CANNOT be turned off
+#   ANY   : AUTO_WB set -> False, reads back -1.0  <- CANNOT be turned off
 BACKEND = cv2.CAP_DSHOW
 
-# DO DUOC 2026-12-06: set(0.25) -> True. Do sang doi theo EXPOSURE
-# => che do thu cong co hieu luc. Doc lai ra -1.0 (driver khong cho doc),
-#    nen KHONG the xac minh bang cap.get(), chi xac minh bang anh.
+# MEASURED 2026-12-06: set(0.25) -> True. Brightness follows EXPOSURE
+# => manual mode is in effect. Reads back -1.0 (driver does not allow reading),
+#    so it CANNOT be verified with cap.get(), only with images.
 AUTO_EXPOSURE_MANUAL = 0.25
-AUTO_EXPOSURE_AUTO = 0.75      # de khoi phuc khi can
+AUTO_EXPOSURE_AUTO = 0.75      # to restore when needed
 
-# DO DUOC 2026-12-06: quet -1 den -8.
-#   -1,-2,-3 cho cung ket qua (~12.8) => bao hoa o tran, bi chan boi 30 fps
-#   -4 tro xuong toi dan
-# Chon -1. Luu y: -1,-2,-3 tuong duong nhau tren may nay.
+# MEASURED 2026-12-06: scanned -1 to -8.
+#   -1,-2,-3 give the same result (~12.8) => saturated at the ceiling, capped by 30 fps
+#   -4 and below get progressively darker
+# Chose -1. Note: -1,-2,-3 are equivalent on this machine.
 EXPOSURE = -1
 
-# DO DUOC 2026-12-06: set -> True, doc lai 0.0 (chi tren DSHOW)
+# MEASURED 2026-12-06: set -> True, reads back 0.0 (DSHOW only)
 AUTO_WB_OFF = 0
 
-# !!! CHUA KIEM CHUNG !!!
-# 4500 la gia tri mac dinh lay tu vi du, chua tung thu gia tri nao khac.
-# Bang chung cho thay NO SAI: o trang trong snapshot_b160.png do duoc
-# S = 97, le ra phai gan 0. Anh dang am vang/cam (den soi dot).
-# VIEC CAN LAM: quet WB_TEMPERATURE, chon gia tri lam S cua o trang nho nhat.
+# !!! NOT VERIFIED !!!
+# 4500 is a default taken from an example; no other value has been tried.
+# Evidence says IT IS WRONG: the white cell in snapshot_b160.png measured
+# S = 97, should be near 0. The image has a yellow/orange cast (incandescent light).
+# TODO: scan WB_TEMPERATURE, pick the value that minimizes the white cell's S.
 WB_TEMPERATURE = 4500
 
-# DO DUOC 2026-12-06: quet 160/192/224/255 tren snapshot_b*.png
-#   S trung binh 9 o:  168 / 78 / 76 / 63
-#   => cang sang cang bet mau. 160 giu duoc bao hoa tot nhat.
-# Luu y: moi do o MOT dieu kien sang (den tran vang, phong toi).
-#        Chua biet gia tri nay co dung o dieu kien khac khong.
+# MEASURED 2026-12-06: scanned 160/192/224/255 on snapshot_b*.png
+#   mean S over 9 cells:  168 / 78 / 76 / 63
+#   => the brighter, the more washed out. 160 keeps saturation best.
+# Note: measured under ONE lighting condition only (yellow ceiling light, dark room).
+#       Unknown whether this value holds under other conditions.
 BRIGHTNESS = 128
 
 # ---------------------------------------------------------------
-# Hieu nang
+# Performance
 # ---------------------------------------------------------------
 
-# DO DUOC 2026-12-06: fps_loop on dinh o 30.0 => cap.read() chan o 30 fps
+# MEASURED 2026-12-06: fps_loop steady at 30.0 => cap.read() blocks at 30 fps
 TARGET_FPS = 30.0
-BUDGET_MS = 1000.0 / TARGET_FPS     # 33.3 ms cho moi khung hinh
+BUDGET_MS = 1000.0 / TARGET_FPS     # 33.3 ms per frame
 
 FPS_SMOOTH_N = 30
 
 # ---------------------------------------------------------------
-# Mau sac
+# Color
 # ---------------------------------------------------------------
 
 COLOR_LABELS = ["W", "Y", "R", "O", "G", "B"]
 
-# DO DUOC 2026-12-06 tren snapshot_b160.png (Hue thang 0-179):
-#   do   H = 1      cam  H = 4      <- cach nhau 3, QUA GAN
-#   vang H = 16-17  xanh H = 125-128
-# => Hue mot minh KHONG tach duoc do voi cam. Can them chieu khac.
-#    Tham khao: V cua do = 133, V cua cam = 152 (chenh 19).
+# MEASURED 2026-12-06 on snapshot_b160.png (Hue scale 0-179):
+#   red    H = 1      orange H = 4      <- only 3 apart, TOO CLOSE
+#   yellow H = 16-17  blue   H = 125-128
+# => Hue alone CANNOT separate red from orange. Another dimension is needed.
+#    For reference: V of red = 133, V of orange = 152 (19 apart).
