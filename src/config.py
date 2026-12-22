@@ -65,3 +65,15 @@ COLOR_LABELS = ["W", "Y", "R", "O", "G", "B"]
 #   yellow H = 16-17  blue   H = 125-128
 # => Hue alone CANNOT separate red from orange. Another dimension is needed.
 #    For reference: V of red = 133, V of orange = 152 (19 apart).
+
+# ---------------------------------------------------------------
+# Cell sampling
+# ---------------------------------------------------------------
+
+# Side (px) of the canonical square a cube face is warped to; each cell is S/3.
+# MEASURED 2026-12-22 on snapshot_b128_led_white.png (face ~113 px wide),
+# sampling the central 40% of each cell, compared with S = 300:
+#   S = 60 to 3000 -> colors differ by at most 1 level
+#   S = 15 -> 12.5 levels, S = 9 -> 126 levels (too few pixels per cell)
+# Note: measured on ONE image only.
+S = 300
