@@ -11,22 +11,29 @@ is losing data.
 
 import os
 import sys
+from pathlib import Path
 
 import cv2
 import numpy as np
 
-OUT_DIR = "data"
+# Paths come from this file's location, not the current directory: config.py is
+# in src/, and cv2.imwrite returns False (no error) if the folder does not exist.
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+import config  # noqa: E402  (must come after sys.path)
+
+OUT_DIR = ROOT / "data"
 BRIGHTNESS_LEVELS = [160, 192, 224, 255]
 
 
 def open_locked(brightness):
-    cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+    cap = cv2.VideoCapture(config.CAM_INDEX, config.BACKEND)
     if not cap.isOpened():
         raise RuntimeError("Could not open the camera")
-    cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)
-    cap.set(cv2.CAP_PROP_EXPOSURE, -1)
-    cap.set(cv2.CAP_PROP_AUTO_WB, 0)
-    cap.set(cv2.CAP_PROP_WB_TEMPERATURE, 4500)
+    cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, config.AUTO_EXPOSURE_MANUAL)
+    cap.set(cv2.CAP_PROP_EXPOSURE, config.EXPOSURE)
+    cap.set(cv2.CAP_PROP_AUTO_WB, config.AUTO_WB_OFF)
+    cap.set(cv2.CAP_PROP_WB_TEMPERATURE, config.WB_TEMPERATURE)
     cap.set(cv2.CAP_PROP_BRIGHTNESS, brightness)
     return cap
 
@@ -64,7 +71,8 @@ def main():
 
         suffix = f"_{label}" if label else ""
         path = unique_path(f"{OUT_DIR}/snapshot_b{b}{suffix}.png")
-        cv2.imwrite(path, frame)
+        if not cv2.imwrite(path, frame):
+            raise RuntimeError(f"Could not write {path}")
 
         mean = frame.reshape(-1, 3).mean(axis=0)
         print(f"brightness {b:>3} -> {path}")

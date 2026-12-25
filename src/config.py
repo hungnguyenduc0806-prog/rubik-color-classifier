@@ -30,18 +30,27 @@ EXPOSURE = -1
 # MEASURED 2026-12-06: set -> True, reads back 0.0 (DSHOW only)
 AUTO_WB_OFF = 0
 
-# !!! NOT VERIFIED !!!
-# 4500 is a default taken from an example; no other value has been tried.
-# Evidence says IT IS WRONG: the white cell in snapshot_b160.png measured
-# S = 97, should be near 0. The image has a yellow/orange cast (incandescent light).
-# TODO: scan WB_TEMPERATURE, pick the value that minimizes the white cell's S.
-WB_TEMPERATURE = 4500
+# MEASURED 2026-12-25 under the white LED (eval/results/wb_sweep_2026-12-25_22*.csv):
+#   S of the white cell, 5 runs each, always coming up from 4500:
+#   6400 -> median 21.9 (20.5-23.3)   6500 -> median 19.0 (17.5-19.0)
+#   4500 (the old value) -> median 72
+#   6500 is the ceiling of this camera: higher values are refused.
+# The color depends on the PREVIOUS value: 6000 gives two different colors when
+# reached from below or from above. 6500 can only be reached from below.
+# Note: measured under ONE light only (white LED). Not valid for yellow light.
+# Rules and full results: NOTES.md.
+WB_TEMPERATURE = 6500
 
-# MEASURED 2026-12-06: scanned 160/192/224/255 on snapshot_b*.png
-#   mean S over 9 cells:  168 / 78 / 76 / 63
-#   => the brighter, the more washed out. 160 keeps saturation best.
-# Note: measured under ONE lighting condition only (yellow ceiling light, dark room).
-#       Unknown whether this value holds under other conditions.
+# MEASURED 2026-12-08 under the white LED, ceiling light off
+# (snapshot_b*_led_white.png), at WB_TEMPERATURE = 4500:
+#   BRIGHTNESS      128    144    160
+#   mean S          161    143    139
+#   pixels >= 250   0.32%  1.20%  4.62%
+#   => 144 and 160 are rejected (clipped pixels >= 1%); 128 has the highest S.
+# Replaces the 2026-12-06 scan (160/192/224/255, yellow light), which did not
+# try 128.
+# Note: measured under ONE light only, and not measured again at 6500.
+# Criterion and full table: NOTES.md.
 BRIGHTNESS = 128
 
 # ---------------------------------------------------------------
